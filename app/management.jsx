@@ -305,10 +305,10 @@ export function CriteriaEditor({ config, save, notify }) {
           parameter.min <= sortedParams[i - 1].max
         ) {
           return notify(
-            "Rentang nilai pada kriteria " +
-              criterion.name +
-              " saling bertumpang tindih. Silakan periksa kembali."
-          );
+          "Rentang nilai kriteria " +
+            criterion.name +
+            " tidak boleh tumpang tindih."
+        );
         }
       }
     }
@@ -329,6 +329,7 @@ export function CriteriaEditor({ config, save, notify }) {
             {l}
             <input
               required
+              pattern={k === "year" ? "[0-9]{4}/[0-9]{4}" : undefined}
               value={c[k]}
               onChange={(e) => set({ ...c, [k]: e.target.value })}
             />
