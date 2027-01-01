@@ -34,7 +34,6 @@ import {
 } from "lucide-react";
 import {
   initialState,
-  defaultRules,
   convert,
   rank,
   complete,
@@ -98,8 +97,8 @@ async function digest(s) {
   ).join("");
 }
 function Login({ enter, state }) {
-  const [show, S] = useState(false),
-    [err, E] = useState("");
+  const [show, setShow] = useState(false),
+  [err, setError] = useState("");
   async function submit(e) {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -112,9 +111,9 @@ function Login({ enter, state }) {
         ? (await digest(f.get("pass"))) !== u.hash
         : f.get("pass") !== "snbp2026")
     )
-      return E("Nama pengguna atau kata sandi salah.");
+      return setError("Nama pengguna atau kata sandi salah.");
     if (u.school && !state.schools.some((s) => s.id === u.school && s.active))
-      return E("Akun sekolah Anda sedang nonaktif. Silakan hubungi administrator.");
+      return setError("Akun sekolah Anda sedang nonaktif. Silakan hubungi administrator.");
     enter(u.id);
   }
   return (
@@ -163,7 +162,7 @@ function Login({ enter, state }) {
               <button
                 type="button"
                 title={show ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                onClick={() => S(!show)}
+                onClick={() => setShow(!show)}
               >
                 {show ? <EyeOff /> : <Eye />}
               </button>
@@ -302,7 +301,9 @@ export default function Page() {
             : u,
         );
         D(next);
-      } catch {}
+      } catch (error) {
+        console.error("Gagal memuat data tersimpan:", error);
+      }
     }
     restore();
     A(
