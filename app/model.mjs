@@ -78,8 +78,49 @@ export function convert(value, rule) {
 export function complete(s, rules = defaultRules) {
   return rules.every((r, i) => convert(s.v[i], r) !== null);
 }
+export function validateSelectionConfig(config) {
+  if (!config || typeof config !== "object") {
+    throw new Error("Konfigurasi seleksi tidak valid.");
+  }
+
+  const rules = config.rules ?? defaultRules;
+  const weights = config.weights;
+
+  if (!Array.isArray(rules) || rules.length === 0) {
+    throw new Error("Kriteria seleksi wajib tersedia.");
+  }
+
+  if (!Array.isArray(weights) || weights.length !== rules.length) {
+    throw new Error("Jumlah bobot harus sesuai dengan jumlah kriteria.");
+  }
+
+  if (weights.some((weight) =>
+    !Number.isFinite(weight) || weight < 0 || weight > 100
+  )) {
+    throw new Error("Setiap bobot harus berada dalam rentang 0–100%.");
+  }
+
+  const totalWeight = weights.reduce(
+    (sum, weight) => sum + weight, 0
+  );
+
+  if (Math.abs(totalWeight - 100) > 1e-8) {
+    throw new Error("Total bobot harus 100%.");
+  }
+
+  if (
+    !Number.isFinite(config.quota) ||
+    config.quota < 0 ||
+    config.quota > 100
+  ) {
+    throw new Error("Kuota harus berada dalam rentang 0–100%.");
+  }
+
+  return rules;
+}
+
 export function rank(students, config) {
-  const rules = config.rules || defaultRules;
+  const rules = validateSelectionConfig(config);
   const rows = students
     .filter((s) => complete(s, rules))
     .map((s) => ({ ...s, converted: rules.map((r, i) => convert(s.v[i], r)) }));
