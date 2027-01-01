@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { School, Users, Plus } from "lucide-react";
-import { emptyPeriod } from "./model.mjs";
+import { emptyPeriod, validateSelectionConfig } from "./model.mjs";
 import { prepareLogo } from "./logo.mjs";
 export function Directory({ state, commit, section, notify, hash }) {
   const [editing, edit] = useState(null);
@@ -255,31 +255,68 @@ export function CriteriaEditor({ config, save, notify }) {
     });
   }
   function submit(e) {
-    e.preventDefault();
-    if (c.weights.reduce((a, b) => a + b, 0) !== 100)
-      return notify("Total bobot harus 100%.");
-    if (
-      c.rules.some((r) => !r.name.trim()) ||
-      new Set(c.rules.map((r) => r.name.trim().toLowerCase())).size !==
-        c.rules.length
-    )
-      return notify("Nama kriteria harus terisi dan unik.");
-    for (const r of c.rules) {
-      const sorted = [...r.params].sort((a, b) => a.min - b.min);
-      if (
-        sorted.some(
-          (p, i) =>
-            !p.name.trim() ||
-            p.min > p.max ||
-            (i && p.min <= sorted[i - 1].max),
-        )
-      )
-        return notify(
-          "Periksa nama dan rentang parameter agar tidak tumpang tindih.",
-        );
+  e.preventDefault();
+
+  try {
+    validateSelectionConfig(c);
+
+    const criterionNames = c.rules.map(
+      (rule) => rule.name.trim().toLowerCase()
+    );
+
+    if (criterionNames.some((name) => !name)) {
+      return notify("Nama kriteria wajib diisi.");
+    }
+
+    if (new Set(criterionNames).size !== criterionNames.length) {
+      return notify("Nama kriteria tidak boleh sama");
+    }
+
+    for (const criterion of c.rules) {
+      const sortedParams = [...criterion.params].sort(
+        (a, b) => a.min - b.min
+      );
+
+      for (let i = 0; i < sortedParams.length; i++) {
+        const parameter = sortedParams[i];
+
+        if (!parameter.name.trim()) {
+          return notify("Nama parameter wajib diisi.");
+        }
+        if (
+          ![parameter.min, parameter.max, parameter.score].every(
+            (value) =>
+              Number.isFinite(value) && value >= 0 && value <= 100
+          )
+        ) {
+          return notify(
+           "Nilai parameter harus berada pada rentang 0–100."
+          );
+        }
+
+        if (parameter.min > parameter.max) {
+          return notify(
+            "Nilai minimum tidak boleh melebihi nilai maksimum pada kriteria " +
+              criterion.name + "."
+          );
+        }
+        if (
+          i > 0 &&
+          parameter.min <= sortedParams[i - 1].max
+        ) {
+          return notify(
+            "Rentang nilai pada kriteria " +
+              criterion.name +
+              " saling bertumpang tindih. Silakan periksa kembali."
+          );
+        }
+      }
     }
     save(c);
+  } catch (error) {
+    notify(error.message);
   }
+}
   return (
     <form className="card" onSubmit={submit}>
       <h3>Kriteria dan kuota</h3>
