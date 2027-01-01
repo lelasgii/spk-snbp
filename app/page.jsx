@@ -38,6 +38,7 @@ import {
   convert,
   rank,
   complete,
+  validateSelectionConfig,
 } from "./model.mjs";
 import { Directory, Periods, CriteriaEditor } from "./management";
 const menus = [
@@ -113,7 +114,7 @@ function Login({ enter, state }) {
     )
       return E("Nama pengguna atau kata sandi salah.");
     if (u.school && !state.schools.some((s) => s.id === u.school && s.active))
-      return E("Sekolah akun ini sedang nonaktif.");
+      return E("Akun sekolah Anda sedang nonaktif. Silakan hubungi administrator.");
     enter(u.id);
   }
   return (
@@ -516,7 +517,7 @@ export default function Page() {
         {!data.length && (
           <p className="empty">
             {db.stale
-              ? "Data berubah. Jalankan Hitung SAW di Proses Seleksi."
+              ? "Data telah berubah. Silakan hitung ulang melalui menu Proses Seleksi."
               : "Tidak ada siswa yang sesuai."}
           </p>
         )}
@@ -561,7 +562,7 @@ export default function Page() {
       if (!added.length) throw Error("Berkas kosong.");
       update(
         { students: [...students, ...added] },
-        added.length + " siswa diimpor.",
+        added.length + " data siswa berhasil diimpor.",
         true,
       );
     } catch (err) {
@@ -837,19 +838,25 @@ export default function Page() {
                 key={space.active}
                 config={config}
                 notify={T}
-                save={(c) =>
-                  update(
-                    {
-                      config: c,
-                      students: students.map((s) => ({
-                        ...s,
-                        v: c.rules.map((_, i) => s.v[i] ?? null),
-                      })),
-                    },
-                    "Konfigurasi disimpan. Hitung ulang seleksi.",
-                    true,
-                  )
-                }
+                save={(c) => {
+                  try {
+                    const validatedRules = validateSelectionConfig(c);
+                
+                    update(
+                      {
+                        config: { ...c, rules: validatedRules },
+                        students: students.map((s) => ({
+                          ...s,
+                          v: validatedRules.map((_, i) => s.v[i] ?? null),
+                        })),
+                      },
+                      "Konfigurasi disimpan. Hitung ulang seleksi.",
+                      true,
+                    );
+                  } catch (error) {
+                    T(error.message);
+                  }
+                }}
               />
             </>
           )}
@@ -871,7 +878,23 @@ export default function Page() {
                   {config.period} · Kuota {seats} siswa ({config.quota}% dari
                   siswa dengan nilai lengkap)
                 </p>
-                <div className="notice ok">✓ Bobot kriteria valid (100%).</div>
+                {(() => {
+                  try {
+                    validateSelectionConfig(config);
+                
+                    return (
+                      <div className="notice ok">
+                        Bobot dan kuota seleksi valid.
+                      </div>
+                    );
+                  } catch (error) {
+                    return (
+                      <div className="notice" role="alert">
+                        {error.message}
+                      </div>
+                    );
+                  }
+                })()}
                 {missing.length > 0 && (
                   <>
                     <div className="notice">
@@ -893,14 +916,20 @@ export default function Page() {
                 )}
                 <button
                   className="primary"
-                  onClick={() =>
-                    update(
-                      { stale: false, results: rank(students, config) },
-                      "Perhitungan SAW selesai untuk " +
-                        rank(students, config).length +
-                        " siswa.",
-                    )
-                  }
+                  onClick={() => {
+                    try {
+                      const results = rank(students, config);
+                
+                      update(
+                        { stale: false, results },
+                        "Perhitungan SAW selesai untuk " +
+                          results.length +
+                          " siswa.",
+                      );
+                    } catch (error) {
+                      T(error.message);
+                    }
+                  }}
                 >
                   <ScanSearch size={16} />
                   Hitung SAW
@@ -1073,7 +1102,7 @@ export default function Page() {
                         {
                           students: students.filter((t) => t.id !== modal.s.id),
                         },
-                        "Data siswa dihapus.",
+                        "Data siswa berhasil dihapus.",
                         true,
                       );
                       U(null);
